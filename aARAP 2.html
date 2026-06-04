@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AR/AP Dashboard — Akshardham Associates</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --navy:   #0b1a2e;
+  --navy2:  #112240;
+  --navy3:  #1a3660;
+  --gold:   #c9a84c;
+  --gold2:  #e8c97a;
+  --green:  #22c55e;
+  --red:    #ef4444;
+  --amber:  #f59e0b;
+  --text:   #f1f5f9;
+  --muted:  #94a3b8;
+  --border: rgba(201,168,76,0.2);
+  --card:   rgba(17,34,64,0.9);
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--navy);color:var(--text);font-family:'DM Sans',sans-serif;min-height:100vh;
+  background-image:radial-gradient(ellipse 80% 50% at 20% -10%,rgba(201,168,76,0.07) 0%,transparent 60%),
+  radial-gradient(ellipse 60% 40% at 80% 110%,rgba(34,64,120,0.35) 0%,transparent 60%);}
+
+/* HEADER */
+.header{background:linear-gradient(135deg,#0b1a2e 0%,#112240 60%,#1a2f52 100%);
+  border-bottom:1px solid var(--border);padding:16px 28px;
+  display:flex;justify-content:space-between;align-items:center;
+  position:sticky;top:0;z-index:100;backdrop-filter:blur(12px);}
+.brand{display:flex;align-items:center;gap:14px;}
+.brand-icon{width:42px;height:42px;background:var(--gold);border-radius:10px;
+  display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:900;color:var(--navy);}
+.brand-text h1{font-family:'Playfair Display',serif;font-size:17px;font-weight:700;color:var(--gold2);}
+.brand-text p{font-size:11px;color:var(--muted);margin-top:1px;}
+.hdr-right{display:flex;align-items:center;gap:12px;}
+#last-updated{font-size:11px;color:var(--muted);}
+.btn-gear{background:rgba(201,168,76,0.1);color:var(--gold);border:1px solid var(--border);
+  cursor:pointer;width:36px;height:36px;border-radius:8px;font-size:15px;
+  display:flex;align-items:center;justify-content:center;transition:all .2s;position:relative;}
+.btn-gear:hover{background:rgba(201,168,76,0.25);}
+.btn-gear .tip{position:absolute;top:42px;right:0;background:#1a3660;border:1px solid var(--border);
+  border-radius:6px;padding:4px 10px;font-size:11px;color:var(--muted);white-space:nowrap;
+  pointer-events:none;opacity:0;transition:opacity .2s;}
+.btn-gear:hover .tip{opacity:1;}
+.btn-refresh{background:var(--gold);color:var(--navy);border:none;cursor:pointer;
+  padding:8px 18px;border-radius:8px;font-weight:600;font-size:13px;
+  display:flex;align-items:center;gap:6px;transition:all .2s;}
+.btn-refresh:hover{background:var(--gold2);}
+.btn-refresh.loading{opacity:.6;pointer-events:none;}
+.spin{display:inline-block;animation:spin 1s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+/* STATUS */
+#status-bar{text-align:center;padding:6px 16px;font-size:12px;font-weight:500;display:none;}
+#status-bar.error{background:#7f1d1d;color:#fca5a5;display:block;}
+#status-bar.success{background:#14532d;color:#86efac;display:block;}
+#status-bar.info{background:#1e3a5f;color:#93c5fd;display:block;}
+
+/* CONFIG */
+#config-box{display:none;background:linear-gradient(135deg,#451a03,#78350f);
+  border:1px solid #d97706;border-radius:12px;padding:18px 22px;margin:16px 28px 0;}
+#config-box h3{color:#fbbf24;font-size:13px;margin-bottom:8px;}
+#config-box p{color:#fde68a;font-size:12px;line-height:1.7;}
+#config-box code{background:rgba(0,0,0,.3);padding:2px 5px;border-radius:4px;font-family:monospace;font-size:11px;color:#fcd34d;}
+.cfg-row{display:flex;gap:8px;margin-top:10px;}
+#script-url{flex:1;background:rgba(0,0,0,.3);border:1px solid #d97706;border-radius:6px;
+  padding:7px 12px;color:#fde68a;font-size:12px;font-family:monospace;}
+#btn-save{background:#d97706;color:#1c0700;border:none;cursor:pointer;padding:7px 14px;border-radius:6px;font-weight:600;font-size:12px;}
+
+/* MAIN */
+.main{padding:24px 28px;max-width:1500px;margin:0 auto;}
+
+/* FILTER BAR */
+.filter-bar{display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap;
+  background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 18px;margin-bottom:22px;}
+.filter-bar label{font-size:11px;color:var(--muted);font-weight:500;display:block;margin-bottom:5px;}
+.filter-bar select,.filter-bar input{background:var(--navy3);border:1px solid var(--border);
+  color:var(--text);padding:7px 12px;border-radius:8px;font-size:13px;cursor:pointer;}
+.filter-bar select{min-width:190px;}
+.filter-bar input{width:210px;}
+.filter-bar select:focus,.filter-bar input:focus{outline:none;border-color:var(--gold);}
+#filter-count{font-size:12px;color:var(--muted);margin-left:auto;}
+
+/* KPI */
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:24px;}
+.kpi-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:20px 18px;
+  position:relative;overflow:hidden;transition:transform .2s,box-shadow .2s;}
+.kpi-card:hover{transform:translateY(-2px);box-shadow:0 10px 28px rgba(0,0,0,.4);}
+.kpi-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;}
+.kpi-card.gold::before{background:linear-gradient(90deg,var(--gold),var(--gold2));}
+.kpi-card.green::before{background:linear-gradient(90deg,#16a34a,#4ade80);}
+.kpi-card.red::before{background:linear-gradient(90deg,#dc2626,#f87171);}
+.kpi-card.amber::before{background:linear-gradient(90deg,#d97706,#fbbf24);}
+.kpi-card.blue::before{background:linear-gradient(90deg,#2563eb,#60a5fa);}
+.kpi-label{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:7px;}
+.kpi-value{font-size:26px;font-weight:700;font-family:'Playfair Display',serif;}
+.kpi-card.gold .kpi-value{color:var(--gold2);}
+.kpi-card.green .kpi-value{color:#4ade80;}
+.kpi-card.red .kpi-value{color:#f87171;}
+.kpi-card.amber .kpi-value{color:#fbbf24;}
+.kpi-card.blue .kpi-value{color:#60a5fa;}
+.kpi-sub{font-size:11px;color:var(--muted);margin-top:5px;}
+
+/* TABS */
+.tab-nav{display:flex;gap:2px;margin-bottom:22px;border-bottom:1px solid var(--border);}
+.tab-btn{background:none;border:none;cursor:pointer;color:var(--muted);
+  padding:10px 22px;font-size:13px;font-weight:500;
+  border-bottom:2px solid transparent;margin-bottom:-1px;transition:all .2s;white-space:nowrap;}
+.tab-btn:hover{color:var(--text);}
+.tab-btn.active{color:var(--gold2);border-bottom-color:var(--gold);}
+.tab-pane{display:none;}
+.tab-pane.active{display:block;}
+
+/* SECTION TITLE */
+.sec-title{font-family:'Playfair Display',serif;font-size:17px;color:var(--gold2);
+  margin-bottom:14px;display:flex;align-items:center;gap:8px;}
+
+/* TABLE */
+.tbl-wrap{background:var(--card);border:1px solid var(--border);border-radius:14px;overflow:hidden;margin-bottom:22px;}
+.tbl-head{padding:12px 18px;background:rgba(201,168,76,0.07);border-bottom:1px solid var(--border);
+  font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--gold);
+  display:flex;justify-content:space-between;align-items:center;}
+.tbl-head span{font-size:13px;font-weight:600;text-transform:none;letter-spacing:0;color:var(--text);}
+table{width:100%;border-collapse:collapse;}
+thead th{background:var(--navy3);color:var(--gold);padding:9px 12px;font-size:10px;
+  text-align:left;text-transform:uppercase;letter-spacing:.8px;font-weight:600;
+  border-bottom:1px solid var(--border);white-space:nowrap;}
+tbody tr{border-bottom:1px solid rgba(255,255,255,.04);transition:background .15s;}
+tbody tr:hover{background:rgba(201,168,76,.05);}
+tbody tr:last-child{border-bottom:none;}
+td{padding:9px 12px;font-size:12.5px;vertical-align:middle;}
+
+/* BADGES */
+.badge{display:inline-block;padding:3px 9px;border-radius:20px;font-size:10px;font-weight:600;}
+.b-done {background:rgba(34,197,94,.15);color:#4ade80;}
+.b-partial{background:rgba(245,158,11,.15);color:#fbbf24;}
+.b-pending{background:rgba(239,68,68,.15);color:#f87171;}
+.b-inv  {background:rgba(96,165,250,.15);color:#60a5fa;}
+.b-land {background:rgba(167,139,250,.15);color:#a78bfa;}
+.b-cont {background:rgba(251,146,60,.15);color:#fb923c;}
+.b-comm {background:rgba(34,211,238,.15);color:#22d3ee;}
+.b-due  {background:rgba(239,68,68,.15);color:#f87171;}
+
+.ar{color:#f87171;font-weight:600;}
+.ag{color:#4ade80;font-weight:600;}
+.ao{color:var(--gold2);font-weight:600;}
+
+/* COLONY TAB */
+.colony-top{display:grid;grid-template-columns:280px 1fr;gap:20px;margin-bottom:24px;}
+@media(max-width:900px){.colony-top{grid-template-columns:1fr;}}
+.colony-list{display:flex;flex-direction:column;gap:8px;max-height:500px;overflow-y:auto;padding-right:4px;}
+.colony-list::-webkit-scrollbar{width:4px;}
+.colony-list::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+.c-item{background:var(--card);border:1px solid var(--border);border-radius:10px;
+  padding:14px 16px;cursor:pointer;transition:all .2s;}
+.c-item:hover,.c-item.sel{border-color:var(--gold);background:rgba(201,168,76,.07);}
+.c-item.sel{border-color:var(--gold2);}
+.c-name{font-size:13px;font-weight:600;color:var(--gold2);margin-bottom:6px;}
+.c-row{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:3px;}
+.c-row span:last-child{color:var(--text);font-weight:500;}
+.c-bar{height:4px;background:rgba(255,255,255,.08);border-radius:2px;margin-top:8px;overflow:hidden;}
+.c-bar-fill{height:100%;border-radius:2px;transition:width 1s ease;}
+
+/* CHARTS PANEL */
+.charts-panel{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+@media(max-width:800px){.charts-panel{grid-template-columns:1fr;}}
+.chart-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px;}
+.chart-title{font-size:12px;font-weight:600;color:var(--gold);margin-bottom:14px;text-transform:uppercase;letter-spacing:.5px;}
+.chart-box{position:relative;height:220px;}
+
+/* COLONY DETAIL TABLE */
+#colony-detail{display:none;margin-top:6px;}
+
+/* AP LAYOUT */
+.ap-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:22px;}
+@media(max-width:900px){.ap-grid{grid-template-columns:1fr;}}
+.ap-chart-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px;}
+.ap-chart-title{font-size:12px;font-weight:600;color:var(--gold);margin-bottom:14px;text-transform:uppercase;letter-spacing:.5px;}
+
+/* EMPTY */
+.empty{text-align:center;padding:50px 20px;color:var(--muted);font-size:14px;}
+
+footer{text-align:center;padding:18px;font-size:11px;color:var(--muted);border-top:1px solid var(--border);margin-top:10px;}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="brand">
+    <div class="brand-icon">AA</div>
+    <div class="brand-text">
+      <h1>Akshardham Associates</h1>
+      <p>Account Receivable &amp; Payable — Real Estate Dashboard</p>
+    </div>
+  </div>
+  <div class="hdr-right">
+    <span id="last-updated">–</span>
+    <button class="btn-refresh" onclick="loadData()"><span id="ri">↻</span> Sync Now</button>
+  </div>
+</div>
+
+<div id="status-bar"></div>
+
+<div class="main">
+
+  <!-- FILTER BAR -->
+  <div class="filter-bar">
+    <div>
+      <label>Colony Filter</label>
+      <select id="colony-filter" onchange="applyFilter()">
+        <option value="ALL">🏘️ Sabhi Colonies</option>
+      </select>
+    </div>
+    <div>
+      <label>Buyer Name Search</label>
+      <input id="buyer-search" placeholder="Naam search karo..." oninput="applyFilter()">
+    </div>
+    <div id="filter-count">– records</div>
+  </div>
+
+  <!-- KPI CARDS -->
+  <div class="kpi-grid">
+    <div class="kpi-card gold">
+      <div class="kpi-label">Total Receivable (AR)</div>
+      <div class="kpi-value" id="k-tar">–</div>
+      <div class="kpi-sub" id="k-tar-s">– buyers</div>
+    </div>
+    <div class="kpi-card green">
+      <div class="kpi-label">Amount Received</div>
+      <div class="kpi-value" id="k-rec">–</div>
+      <div class="kpi-sub" id="k-rec-s">–% collected</div>
+    </div>
+    <div class="kpi-card red">
+      <div class="kpi-label">Pending Amount (AR)</div>
+      <div class="kpi-value" id="k-par">–</div>
+      <div class="kpi-sub" id="k-par-s">– buyers pending</div>
+    </div>
+    <div class="kpi-card amber">
+      <div class="kpi-label">Total Payable (AP)</div>
+      <div class="kpi-value" id="k-tap">–</div>
+      <div class="kpi-sub" id="k-tap-s">– parties</div>
+    </div>
+    <div class="kpi-card blue">
+      <div class="kpi-label">Net Position (Pending AR − AP)</div>
+      <div class="kpi-value" id="k-net">–</div>
+      <div class="kpi-sub">AR pending minus AP total</div>
+    </div>
+  </div>
+
+  <!-- TABS -->
+  <div class="tab-nav">
+    <button class="tab-btn active" data-tab="t-ar"     onclick="switchTab('t-ar')">📥 Accounts Receivable (AR)</button>
+    <button class="tab-btn"        data-tab="t-ap"     onclick="switchTab('t-ap')">📤 Accounts Payable (AP)</button>
+    <button class="tab-btn"        data-tab="t-colony" onclick="switchTab('t-colony')">🏘️ Colony Charts &amp; Details</button>
+  </div>
+
+  <!-- ══════════════ TAB: ACCOUNTS RECEIVABLE ══════════════ -->
+  <div class="tab-pane active" id="t-ar">
+    <div class="sec-title">📥 Accounts Receivable — Buyer Payment Details</div>
+    <div class="tbl-wrap">
+      <div class="tbl-head">
+        Real Estate Project — Buyer Payment Tracking
+        <span id="ar-pending-hdr">–</span>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Sr</th>
+              <th>Buyer Name</th>
+              <th>Colony</th>
+              <th>Plot</th>
+              <th>Total Amount (₹)</th>
+              <th>Balance / Received (₹)</th>
+              <th>Pending Amount (₹)</th>
+              <th>Booking Date</th>
+              <th>Due Date</th>
+              <th>Sales Person</th>
+              <th>Mediator</th>
+              <th>Agent Name</th>
+              <th>Payment Recd Date</th>
+              <th>Days Overdue</th>
+              <th>Note</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="ar-tbody"><tr><td colspan="16"><div class="empty">Loading...</div></td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════ TAB: ACCOUNTS PAYABLE ══════════════ -->
+  <div class="tab-pane" id="t-ap">
+    <div class="sec-title">📤 Accounts Payable — Payments to be Made</div>
+
+    <div class="ap-grid">
+      <div class="ap-chart-card">
+        <div class="ap-chart-title">Category-wise Payable (₹)</div>
+        <div style="position:relative;height:230px;"><canvas id="ap-donut"></canvas></div>
+      </div>
+      <div class="ap-chart-card">
+        <div class="ap-chart-title">Party-wise Amount (₹)</div>
+        <div style="position:relative;height:230px;"><canvas id="ap-bar"></canvas></div>
+      </div>
+    </div>
+
+    <div class="tbl-wrap">
+      <div class="tbl-head">
+        Real Estate Project — Payments to be Made
+        <span id="ap-total-hdr">–</span>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Sr</th>
+              <th>Name</th>
+              <th>Total Amount (₹)</th>
+              <th>Principal Amount (₹)</th>
+              <th>Interest (₹)</th>
+              <th>Partner / Investor</th>
+              <th>Plot</th>
+              <th>Due Date</th>
+              <th>Mediator</th>
+              <th>Agent Name</th>
+              <th>Sales Man Name</th>
+              <th>Payment Made Date</th>
+              <th>Days Overdue</th>
+              <th>Notes</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="ap-tbody"><tr><td colspan="15"><div class="empty">Loading...</div></td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════ TAB: COLONY CHARTS ══════════════ -->
+  <div class="tab-pane" id="t-colony">
+    <div class="sec-title">🏘️ Colony-wise Charts &amp; Details</div>
+    <div class="colony-top">
+      <!-- LEFT: colony list -->
+      <div>
+        <div style="font-size:11px;color:var(--muted);margin-bottom:10px;text-transform:uppercase;letter-spacing:.8px;">Select Colony →</div>
+        <div class="colony-list" id="colony-list"></div>
+      </div>
+      <!-- RIGHT: charts -->
+      <div>
+        <div id="colony-chart-title" style="font-size:16px;font-family:'Playfair Display',serif;color:var(--gold2);margin-bottom:14px;">← Colony select karo</div>
+        <div class="charts-panel">
+          <div class="chart-card">
+            <div class="chart-title">Amount Breakdown (₹)</div>
+            <div class="chart-box"><canvas id="c-bar"></canvas></div>
+          </div>
+          <div class="chart-card">
+            <div class="chart-title">Collection Status</div>
+            <div class="chart-box"><canvas id="c-donut"></canvas></div>
+          </div>
+          <div class="chart-card" style="grid-column:1/-1;">
+            <div class="chart-title">Buyer-wise Pending Amount (₹)</div>
+            <div class="chart-box" style="height:260px;"><canvas id="c-buyers"></canvas></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Colony detail table -->
+    <div id="colony-detail">
+      <div class="sec-title" id="colony-detail-title">Colony Details</div>
+      <div class="tbl-wrap">
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Sr</th><th>Buyer Name</th><th>Plot</th>
+                <th>Total (₹)</th><th>Received (₹)</th><th>Pending (₹)</th>
+                <th>Booking Date</th><th>Due Date</th>
+                <th>Sales Person</th><th>Mediator</th><th>Agent</th><th>Note</th>
+              </tr>
+            </thead>
+            <tbody id="colony-detail-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /main -->
+<footer>Akshardham Associates • AR/AP Dashboard • Auto-syncs with Google Sheets via Apps Script</footer>
+
+<script>
+// ═══════════════════════════ DATA ═══════════════════════════
+const STATIC_AR = [
+  {sr:1, name:"Bittu Bana",             colony:"Anjani Nagar",       plot:"14",    total:470000,  received:360000, pending:110000, booking:"28/12/2023", dueDate:"",         sales:"Ajay Ji",             mediator:"",    agent:"",               recvDate:"", overdue:"", note:""},
+  {sr:2, name:"Mehendra Panchal",        colony:"Akshardham",         plot:"A3",    total:575000,  received:510000, pending:65000,  booking:"12/09/2019", dueDate:"",         sales:"Rupesh ji",           mediator:"",    agent:"",               recvDate:"", overdue:"", note:""},
+  {sr:3, name:"Rajendra Panchal",        colony:"Akshardham",         plot:"A3",    total:610000,  received:550000, pending:60000,  booking:"13/12/2019", dueDate:"",         sales:"Rupesh ji",           mediator:"",    agent:"",               recvDate:"", overdue:"", note:""},
+  {sr:4, name:"Udha Ram Gujar",          colony:"Akshardham",         plot:"41",    total:499000,  received:455000, pending:44000,  booking:"14/12/2017", dueDate:"",         sales:"Rupesh ji",           mediator:"",    agent:"",               recvDate:"", overdue:"", note:"Road pate"},
+  {sr:5, name:"Jay Lal Bawra",           colony:"Akshardham",         plot:"57",    total:435000,  received:395000, pending:40000,  booking:"30/04/2018", dueDate:"",         sales:"Rupesh ji",           mediator:"",    agent:"",               recvDate:"", overdue:"", note:"Road pate"},
+  {sr:6, name:"Vijay Goud",              colony:"Akshardham",         plot:"66",    total:565000,  received:509000, pending:56000,  booking:"14/06/2018", dueDate:"",         sales:"Rupesh ji",           mediator:"",    agent:"",               recvDate:"", overdue:"", note:""},
+  {sr:7, name:"Raju Lala Rathore",       colony:"Akshardham",         plot:"19",    total:300000,  received:250000, pending:50000,  booking:"18/11/2018", dueDate:"",         sales:"Rupesh ji",           mediator:"",    agent:"",               recvDate:"", overdue:"", note:"Road pate"},
+  {sr:8, name:"Golu Megwal",             colony:"Akshardham",         plot:"17",    total:190000,  received:170000, pending:20000,  booking:"20/01/2022", dueDate:"",         sales:"Rupesh ji",           mediator:"",    agent:"",               recvDate:"", overdue:"", note:""},
+  {sr:9, name:"Mahaveer Bariwa",         colony:"Akshardham",         plot:"A20",   total:295000,  received:185000, pending:110000, booking:"26/04/2022", dueDate:"",         sales:"Laldhar ji/Rupesh ji",mediator:"",    agent:"",               recvDate:"", overdue:"", note:""},
+  {sr:10,name:"Santos Bai",              colony:"Akshardham",         plot:"177",   total:450000,  received:415000, pending:35000,  booking:"21/12/2018", dueDate:"",         sales:"Laldhar ji/Rupesh ji",mediator:"",    agent:"",               recvDate:"", overdue:"", note:""},
+  {sr:11,name:"Vinod Magwal",            colony:"Akshardham",         plot:"14",    total:290000,  received:280000, pending:10000,  booking:"20/08/2019", dueDate:"",         sales:"Laldhar ji/Rupesh ji",mediator:"",    agent:"",               recvDate:"", overdue:"", note:"Roda pate"},
+  {sr:12,name:"Jamna Lal Bariwa",        colony:"Akshardham",         plot:"A12",   total:575000,  received:500000, pending:75000,  booking:"03/05/2019", dueDate:"",         sales:"Laldhar ji/Rupesh ji",mediator:"",    agent:"",               recvDate:"", overdue:"", note:""},
+  {sr:13,name:"Papu Lal Bariwa",         colony:"Akshardham",         plot:"55",    total:435000,  received:420000, pending:15000,  booking:"30/04/2018", dueDate:"",         sales:"Rupesh ji",           mediator:"",    agent:"",               recvDate:"", overdue:"", note:""},
+  {sr:14,name:"Ramkalyan Ji",            colony:"New Akshardham",     plot:"11/12", total:900000,  received:700000, pending:200000, booking:"24/02/2025", dueDate:"",         sales:"Rupesh ji",           mediator:"",    agent:"",               recvDate:"", overdue:"", note:""},
+  {sr:15,name:"Menaram Ji",              colony:"New Akshardham",     plot:"12/13", total:560000,  received:490000, pending:70000,  booking:"31/03/2025", dueDate:"",         sales:"Rupesh ji",           mediator:"",    agent:"",               recvDate:"", overdue:"", note:""},
+  {sr:16,name:"Jodhraj Ji Nagar",        colony:"New Akshardham",     plot:"151",   total:380000,  received:200000, pending:180000, booking:"26/01/2025", dueDate:"",         sales:"Rupesh ji",           mediator:"",    agent:"",               recvDate:"", overdue:"", note:""},
+  {sr:17,name:"Jagdish Rathore",         colony:"New Akshardham",     plot:"8",     total:720000,  received:200000, pending:520000, booking:"07/01/2026", dueDate:"",         sales:"",                    mediator:"",    agent:"Mahaveer/Udaram", recvDate:"", overdue:"", note:""},
+  {sr:18,name:"Devshankar Ji Prajapati", colony:"New Akshardham",     plot:"13",    total:360000,  received:200000, pending:160000, booking:"2026",       dueDate:"",         sales:"",                    mediator:"",    agent:"Saurabh",         recvDate:"", overdue:"", note:""},
+  {sr:19,name:"Murari Dhakad",           colony:"New Dwarika Nagar",  plot:"8",     total:1125000, received:1100000,pending:25000,  booking:"10/01/2024", dueDate:"",         sales:"Rupesh ji",           mediator:"",    agent:"",               recvDate:"", overdue:"", note:"Road pate"},
+  {sr:20,name:"Nreendr Kumar Nagar",     colony:"New Dwarika Nagar",  plot:"9",     total:1125000, received:1100000,pending:25000,  booking:"04/02/2024", dueDate:"",         sales:"Rupesh ji",           mediator:"",    agent:"",               recvDate:"", overdue:"", note:"Road pate"},
+  {sr:21,name:"Khosal Ji Nagar",         colony:"New Dwarika Nagar",  plot:"4",     total:730000,  received:690000, pending:40000,  booking:"02/05/2024", dueDate:"",         sales:"Rupesh ji",           mediator:"",    agent:"",               recvDate:"", overdue:"", note:"Road pate"},
+  {sr:22,name:"Birajmeena",              colony:"New Dwarika Nagar",  plot:"6",     total:790000,  received:670000, pending:120000, booking:"28/09/2024", dueDate:"",         sales:"Rupesh ji",           mediator:"",    agent:"",               recvDate:"", overdue:"", note:""},
+  {sr:23,name:"Madan Lal Banjara",       colony:"New Dwarika Nagar",  plot:"23",    total:960000,  received:200000, pending:760000, booking:"12/01/2026", dueDate:"",         sales:"Suresh ji",           mediator:"",    agent:"",               recvDate:"", overdue:"", note:""},
+  {sr:24,name:"Dinesh Kumar Gujier",     colony:"New Dwarika Nagar",  plot:"21",    total:1130000, received:450000, pending:680000, booking:"15/03/2026", dueDate:"",         sales:"Suresh ji",           mediator:"",    agent:"",               recvDate:"", overdue:"", note:""},
+  {sr:25,name:"Hemarj Ji Gujier",        colony:"Gopal Vihar",        plot:"A7",    total:1740000, received:100000, pending:1640000,booking:"30/01/2026", dueDate:"",         sales:"",                    mediator:"",    agent:"Kamlesh Pankaj",  recvDate:"", overdue:"", note:""},
+  {sr:26,name:"Om Parkash Ji",           colony:"Mahaveer Nagar",     plot:"121",   total:385000,  received:335000, pending:50000,  booking:"30/06/2025", dueDate:"",         sales:"Ajay",                mediator:"",    agent:"",               recvDate:"", overdue:"", note:""},
+  {sr:27,name:"Madan Lal",               colony:"Mahaveer Nagar",     plot:"122",   total:385000,  received:335000, pending:50000,  booking:"30/06/2025", dueDate:"",         sales:"Ajay",                mediator:"",    agent:"",               recvDate:"", overdue:"", note:""},
+  {sr:28,name:"Manoj Yugi",              colony:"New Dwarika Nagar",  plot:"1",     total:1127000, received:200000, pending:927000, booking:"17/02/2026", dueDate:"",         sales:"",                    mediator:"",    agent:"Mahesh ji Malva", recvDate:"", overdue:"", note:""},
+];
+
+const STATIC_AP = [
+  {sr:1, name:"Ramlakshman Gurjar",                         total:1300000, principal:1300000, interest:0, category:"Investor",   plot:"", dueDate:"", mediator:"", agent:"", salesMan:"", madeDate:"", overdue:"", notes:""},
+  {sr:2, name:"Rupesh Mama ji",                              total:250000,  principal:250000,  interest:0, category:"Investor",   plot:"", dueDate:"", mediator:"", agent:"", salesMan:"", madeDate:"", overdue:"", notes:""},
+  {sr:3, name:"Chotu Lal ji Gurjar",                         total:1500000, principal:1500000, interest:0, category:"Land Owner", plot:"", dueDate:"", mediator:"", agent:"", salesMan:"", madeDate:"", overdue:"", notes:""},
+  {sr:4, name:"Gopal Vihar Khatedar (new land dadi wale)",   total:900000,  principal:900000,  interest:0, category:"Land Owner", plot:"", dueDate:"", mediator:"", agent:"", salesMan:"", madeDate:"", overdue:"", notes:""},
+  {sr:5, name:"(Gajanand Mail) Shobharam ji",                total:100000,  principal:100000,  interest:0, category:"Commission", plot:"", dueDate:"", mediator:"", agent:"", salesMan:"", madeDate:"", overdue:"", notes:""},
+  {sr:6, name:"Mehendra ji Sharma (Nimita Sharma)",          total:106000,  principal:106000,  interest:0, category:"Investor",   plot:"", dueDate:"", mediator:"", agent:"", salesMan:"", madeDate:"", overdue:"", notes:""},
+  {sr:7, name:"Surendra Bhaishab",                           total:585000,  principal:585000,  interest:0, category:"Contractor", plot:"", dueDate:"", mediator:"", agent:"", salesMan:"", madeDate:"", overdue:"", notes:""},
+  {sr:8, name:"Rakesh ji Goud Shab",                         total:1400000, principal:1400000, interest:0, category:"Investor",   plot:"", dueDate:"", mediator:"", agent:"", salesMan:"", madeDate:"", overdue:"", notes:""},
+  {sr:9, name:"Liladhar Goud",                               total:0,       principal:0,       interest:0, category:"",           plot:"", dueDate:"", mediator:"", agent:"", salesMan:"", madeDate:"", overdue:"", notes:""},
+  {sr:10,name:"Hemraj Ji Gurjar",                            total:0,       principal:0,       interest:0, category:"",           plot:"", dueDate:"", mediator:"", agent:"", salesMan:"", madeDate:"", overdue:"", notes:""},
+];
+
+// ═══════════════════════════ APPS SCRIPT CONFIG ══════════════
+// ⬇️ Step 4 mein mila hua URL yahan paste karo
+// Example: "https://script.google.com/macros/s/AKfycb.../exec"
+const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzJerw6qGdfgchgtCAVok4fL6u6B76l21yAk6NUsqaFteLmmIoyi8Qz1AgbHEjDzH94/exec"; // ← YAHAN APNA URL DAALO
+
+// Auto-refresh interval — 60 seconds
+const REFRESH_INTERVAL = 60000;
+
+// ═══════════════════════════ STATE ══════════════════════════
+let arData = [...STATIC_AR];
+let apData = [...STATIC_AP];
+let filteredAR = [...arData];
+let cBarChart=null, cDonut=null, cBuyers=null, apDonut=null, apBarChart=null;
+
+// ═══════════════════════════ INIT ═══════════════════════════
+window.onload = () => {
+  renderAll();
+  loadData();
+  setInterval(loadData, REFRESH_INTERVAL);
+};
+
+let _isSyncing = false;
+async function loadData(){
+  if(APPS_SCRIPT_URL === "YOUR_APPS_SCRIPT_URL_HERE"){
+    showStatus('⚠️ Apps Script URL set nahi hai — local static data dikh raha hai','error');
+    renderAll(); return;
+  }
+  if(_isSyncing) return;
+  _isSyncing = true;
+  const btn=document.querySelector('.btn-refresh');
+  btn.classList.add('loading');
+  document.getElementById('ri').innerHTML='<span class="spin">↻</span>';
+  showStatus('🔄 Google Sheet se data sync ho raha hai...','info');
+  try{
+    const url = APPS_SCRIPT_URL + (APPS_SCRIPT_URL.includes('?')?'&':'?') + 'action=getData&_t=' + Date.now();
+    const res=await fetch(url, {cache:'no-store'});
+    if(!res.ok) throw new Error("HTTP "+res.status);
+    const json=await res.json();
+    if(json.error) throw new Error(json.error);
+    if(json.ar&&json.ar.length) arData=json.ar;
+    if(json.ap&&json.ap.length) apData=json.ap;
+    const now=new Date().toLocaleTimeString('en-IN');
+    document.getElementById('last-updated').textContent='✅ Live — '+now;
+    showStatus('✅ Sheet se data successfully sync hua!','success');
+    setTimeout(()=>hideStatus(),3000);
+  }catch(e){
+    showStatus('⚠️ Sheet se connect nahi hua — static data dikh raha hai. ('+e.message+')','error');
+  }
+  _isSyncing = false;
+  btn.classList.remove('loading');
+  document.getElementById('ri').textContent='↻';
+  renderAll();
+}
+
+function renderAll(){
+  buildDropdown();
+  applyFilter();
+  renderAP();
+  renderColonyList();
+  renderAPCharts();
+}
+
+// ══════════════════════ DROPDOWN ════════════════════════════
+function buildDropdown(){
+  const sel=document.getElementById('colony-filter');
+  const cols=[...new Set(arData.map(r=>r.colony.trim()))].sort();
+  sel.innerHTML='<option value="ALL">🏘️ Sabhi Colonies</option>';
+  cols.forEach(c=>{const o=document.createElement('option');o.value=c;o.textContent=c;sel.appendChild(o);});
+}
+
+// ══════════════════════ FILTER ══════════════════════════════
+function applyFilter(){
+  const col=document.getElementById('colony-filter').value;
+  const srch=document.getElementById('buyer-search').value.toLowerCase();
+  filteredAR=arData.filter(r=>{
+    const cok=col==='ALL'||r.colony.trim()===col;
+    const sok=!srch||r.name.toLowerCase().includes(srch);
+    return cok&&sok;
+  });
+  document.getElementById('filter-count').textContent=filteredAR.length+' records';
+  renderAR();
+  updateKPIs();
+}
+
+// ══════════════════════ AR TABLE ════════════════════════════
+function renderAR(){
+  const tbody=document.getElementById('ar-tbody');
+  if(!filteredAR.length){tbody.innerHTML='<tr><td colspan="16"><div class="empty">Koi record nahi mila 🔍</div></td></tr>';return;}
+  const totalP=filteredAR.reduce((s,r)=>s+r.pending,0);
+  document.getElementById('ar-pending-hdr').textContent='Total Pending: '+fmt(totalP);
+  tbody.innerHTML=filteredAR.map(r=>{
+    const pct=r.total?(r.received/r.total*100).toFixed(0):0;
+    const badge=pct>=90?'<span class="badge b-done">✓ Almost Done</span>'
+               :pct>=50?'<span class="badge b-partial">⏳ Partial</span>'
+               :'<span class="badge b-pending">⚠ Pending</span>';
+    return `<tr>
+      <td style="color:var(--muted)">${r.sr}</td>
+      <td style="font-weight:600">${r.name}</td>
+      <td>${r.colony}</td>
+      <td>${r.plot}</td>
+      <td class="ao">${fmt(r.total)}</td>
+      <td class="ag">${fmt(r.received)}</td>
+      <td class="ar">${fmt(r.pending)}</td>
+      <td style="color:var(--muted);font-size:12px">${r.booking||'–'}</td>
+      <td style="color:var(--muted);font-size:12px">${r.dueDate||'–'}</td>
+      <td style="font-size:12px">${r.sales||'–'}</td>
+      <td style="font-size:12px;color:var(--muted)">${r.mediator||'–'}</td>
+      <td style="font-size:12px;color:var(--muted)">${r.agent||'–'}</td>
+      <td style="font-size:12px;color:var(--muted)">${r.recvDate||'–'}</td>
+      <td style="font-size:12px;color:var(--muted)">${r.overdue||'–'}</td>
+      <td style="font-size:12px;color:var(--muted);max-width:120px">${r.note||'–'}</td>
+      <td>${badge}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ══════════════════════ KPI ═════════════════════════════════
+function updateKPIs(){
+  const tar=filteredAR.reduce((s,r)=>s+r.total,0);
+  const rec=filteredAR.reduce((s,r)=>s+r.received,0);
+  const par=filteredAR.reduce((s,r)=>s+r.pending,0);
+  const tap=apData.filter(r=>r.total>0).reduce((s,r)=>s+(r.total||0),0);
+  const net=par-tap;
+  const pct=tar?(rec/tar*100).toFixed(1):0;
+  const pb=filteredAR.filter(r=>r.pending>0).length;
+  animVal('k-tar',tar); animVal('k-rec',rec); animVal('k-par',par); animVal('k-tap',tap);
+  const ne=document.getElementById('k-net');
+  ne.textContent=fmtS(Math.abs(net));
+  ne.style.color=net>=0?'#4ade80':'#f87171';
+  document.getElementById('k-tar-s').textContent=filteredAR.length+' buyers';
+  document.getElementById('k-rec-s').textContent=pct+'% collected';
+  document.getElementById('k-par-s').textContent=pb+' buyers pending';
+  document.getElementById('k-tap-s').textContent=apData.filter(r=>r.total>0).length+' parties';
+}
+
+// ══════════════════════ AP TABLE ════════════════════════════
+function renderAP(){
+  const valid=apData.filter(r=>r.name);
+  const tbody=document.getElementById('ap-tbody');
+  const totalAP=valid.reduce((s,r)=>s+(r.total||0),0);
+  document.getElementById('ap-total-hdr').textContent='Total Payable: '+fmt(totalAP);
+  tbody.innerHTML=valid.map(r=>{
+    const catBadge=r.category==='Investor'?'<span class="badge b-inv">Investor</span>'
+      :r.category==='Land Owner'?'<span class="badge b-land">Land Owner</span>'
+      :r.category==='Contractor'?'<span class="badge b-cont">Contractor</span>'
+      :r.category==='Commission'?'<span class="badge b-comm">Commission</span>'
+      :r.category?`<span class="badge b-partial">${r.category}</span>`:'<span style="color:var(--muted)">–</span>';
+    return `<tr>
+      <td style="color:var(--muted)">${r.sr}</td>
+      <td style="font-weight:600">${r.name}</td>
+      <td class="ar">${r.total?fmt(r.total):'–'}</td>
+      <td>${r.principal?fmt(r.principal):'–'}</td>
+      <td>${r.interest?fmt(r.interest):'–'}</td>
+      <td>${catBadge}</td>
+      <td style="color:var(--muted)">${r.plot||'–'}</td>
+      <td style="color:var(--muted);font-size:12px">${r.dueDate||'–'}</td>
+      <td style="font-size:12px;color:var(--muted)">${r.mediator||'–'}</td>
+      <td style="font-size:12px;color:var(--muted)">${r.agent||'–'}</td>
+      <td style="font-size:12px;color:var(--muted)">${r.salesMan||'–'}</td>
+      <td style="font-size:12px;color:var(--muted)">${r.madeDate||'–'}</td>
+      <td style="font-size:12px;color:var(--muted)">${r.overdue||'–'}</td>
+      <td style="font-size:12px;color:var(--muted);max-width:140px">${r.notes||'–'}</td>
+      <td>${r.total>0?'<span class="badge b-due">Due</span>':'<span style="color:var(--muted);font-size:11px">Pending Update</span>'}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ══════════════════════ AP CHARTS ═══════════════════════════
+function renderAPCharts(){
+  const cats={};
+  apData.filter(r=>r.total>0).forEach(r=>{cats[r.category]=(cats[r.category]||0)+(r.total||0);});
+  const catLabels=Object.keys(cats);
+  const catVals=Object.values(cats);
+  const colors=['#60a5fa','#a78bfa','#fb923c','#22d3ee','#fbbf24','#4ade80'];
+
+  if(apDonut) apDonut.destroy();
+  apDonut=new Chart(document.getElementById('ap-donut'),{
+    type:'doughnut',
+    data:{labels:catLabels,datasets:[{data:catVals,backgroundColor:colors,borderWidth:2,borderColor:'#112240'}]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:'#94a3b8',font:{size:11}}},
+        tooltip:{callbacks:{label:c=>' ₹'+Number(c.raw).toLocaleString('en-IN')}}}}
+  });
+
+  const valid=apData.filter(r=>r.total>0);
+  if(apBarChart) apBarChart.destroy();
+  apBarChart=new Chart(document.getElementById('ap-bar'),{
+    type:'bar',
+    data:{
+      labels:valid.map(r=>r.name.length>18?r.name.substring(0,18)+'…':r.name),
+      datasets:[{label:'Amount (₹)',data:valid.map(r=>r.total),
+        backgroundColor:'rgba(239,68,68,0.7)',borderColor:'#f87171',borderWidth:1,borderRadius:4}]
+    },
+    options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>' ₹'+Number(c.raw).toLocaleString('en-IN')}}},
+      scales:{x:{ticks:{color:'#94a3b8',font:{size:10},callback:v=>fmtS(v)},grid:{color:'rgba(255,255,255,.04)'}},
+              y:{ticks:{color:'#f1f5f9',font:{size:10}},grid:{color:'rgba(255,255,255,.04)'}}}}
+  });
+}
+
+// ══════════════════════ COLONY LIST ═════════════════════════
+function renderColonyList(){
+  const cols={};
+  arData.forEach(r=>{
+    const c=r.colony.trim();
+    if(!cols[c]) cols[c]={total:0,received:0,pending:0,count:0};
+    cols[c].total+=r.total; cols[c].received+=r.received; cols[c].pending+=r.pending; cols[c].count++;
+  });
+  const list=document.getElementById('colony-list');
+  list.innerHTML=Object.entries(cols).map(([name,d])=>{
+    const pct=d.total?(d.received/d.total*100).toFixed(0):0;
+    const col=pct>=80?'#4ade80':pct>=50?'#fbbf24':'#f87171';
+    return `<div class="c-item" id="ci-${name.replace(/\s/g,'_')}" onclick="selectColony('${name}')">
+      <div class="c-name">🏘️ ${name}</div>
+      <div class="c-row"><span>Buyers</span><span>${d.count}</span></div>
+      <div class="c-row"><span>Total</span><span>${fmtS(d.total)}</span></div>
+      <div class="c-row"><span>Pending</span><span style="color:#f87171">${fmtS(d.pending)}</span></div>
+      <div class="c-bar"><div class="c-bar-fill" style="width:${pct}%;background:${col}"></div></div>
+    </div>`;
+  }).join('');
+}
+
+// ══════════════════════ COLONY SELECT ═══════════════════════
+function selectColony(name){
+  // Highlight selected
+  document.querySelectorAll('.c-item').forEach(el=>el.classList.remove('sel'));
+  const el=document.getElementById('ci-'+name.replace(/\s/g,'_'));
+  if(el) el.classList.add('sel');
+
+  // Update title
+  const rows=arData.filter(r=>r.colony.trim()===name);
+  document.getElementById('colony-chart-title').textContent='📊 '+name;
+
+  // ── Chart 1: Bar — Total / Received / Pending
+  const tot=rows.reduce((s,r)=>s+r.total,0);
+  const rec=rows.reduce((s,r)=>s+r.received,0);
+  const pen=rows.reduce((s,r)=>s+r.pending,0);
+
+  if(cBarChart) cBarChart.destroy();
+  cBarChart=new Chart(document.getElementById('c-bar'),{
+    type:'bar',
+    data:{labels:['Total Amount','Received','Pending'],
+      datasets:[{data:[tot,rec,pen],
+        backgroundColor:['rgba(201,168,76,0.7)','rgba(34,197,94,0.7)','rgba(239,68,68,0.7)'],
+        borderColor:['#e8c97a','#4ade80','#f87171'],borderWidth:1,borderRadius:6}]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>' ₹'+Number(c.raw).toLocaleString('en-IN')}}},
+      scales:{x:{ticks:{color:'#f1f5f9',font:{size:11}},grid:{color:'rgba(255,255,255,.04)'}},
+              y:{ticks:{color:'#94a3b8',font:{size:10},callback:v=>fmtS(v)},grid:{color:'rgba(255,255,255,.05)'}}}}
+  });
+
+  // ── Chart 2: Donut — Received vs Pending
+  if(cDonut) cDonut.destroy();
+  cDonut=new Chart(document.getElementById('c-donut'),{
+    type:'doughnut',
+    data:{labels:['Received','Pending'],
+      datasets:[{data:[rec,pen],
+        backgroundColor:['rgba(34,197,94,0.8)','rgba(239,68,68,0.8)'],
+        borderWidth:2,borderColor:'#112240'}]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:'#94a3b8',font:{size:11}}},
+        tooltip:{callbacks:{label:c=>' ₹'+Number(c.raw).toLocaleString('en-IN')}}}}
+  });
+
+  // ── Chart 3: Horizontal bar — buyer-wise pending
+  if(cBuyers) cBuyers.destroy();
+  const sorted=[...rows].sort((a,b)=>b.pending-a.pending);
+  cBuyers=new Chart(document.getElementById('c-buyers'),{
+    type:'bar',
+    data:{
+      labels:sorted.map(r=>r.name),
+      datasets:[
+        {label:'Received',data:sorted.map(r=>r.received),backgroundColor:'rgba(34,197,94,0.65)',borderRadius:3},
+        {label:'Pending', data:sorted.map(r=>r.pending), backgroundColor:'rgba(239,68,68,0.65)', borderRadius:3}
+      ]
+    },
+    options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',
+      plugins:{legend:{labels:{color:'#94a3b8',font:{size:11}}},
+        tooltip:{callbacks:{label:c=>' ₹'+Number(c.raw).toLocaleString('en-IN')}}},
+      scales:{
+        x:{stacked:true,ticks:{color:'#94a3b8',font:{size:10},callback:v=>fmtS(v)},grid:{color:'rgba(255,255,255,.04)'}},
+        y:{stacked:true,ticks:{color:'#f1f5f9',font:{size:10.5}},grid:{color:'rgba(255,255,255,.03)'}}
+      }}
+  });
+
+  // ── Detail table
+  document.getElementById('colony-detail-title').textContent='📋 '+name+' — Buyer Details';
+  document.getElementById('colony-detail-tbody').innerHTML=rows.map(r=>`
+    <tr>
+      <td style="color:var(--muted)">${r.sr}</td>
+      <td style="font-weight:600">${r.name}</td>
+      <td>${r.plot}</td>
+      <td class="ao">${fmt(r.total)}</td>
+      <td class="ag">${fmt(r.received)}</td>
+      <td class="ar">${fmt(r.pending)}</td>
+      <td style="font-size:12px;color:var(--muted)">${r.booking||'–'}</td>
+      <td style="font-size:12px;color:var(--muted)">${r.dueDate||'–'}</td>
+      <td style="font-size:12px">${r.sales||'–'}</td>
+      <td style="font-size:12px;color:var(--muted)">${r.mediator||'–'}</td>
+      <td style="font-size:12px;color:var(--muted)">${r.agent||'–'}</td>
+      <td style="font-size:12px;color:var(--muted);max-width:110px">${r.note||'–'}</td>
+    </tr>`).join('');
+  document.getElementById('colony-detail').style.display='block';
+}
+
+// ══════════════════════ TABS ════════════════════════════════
+function switchTab(id){
+  document.querySelectorAll('.tab-pane').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  document.querySelector(`[data-tab="${id}"]`).classList.add('active');
+}
+
+// ══════════════════════ HELPERS ═════════════════════════════
+function fmt(n){if(!n&&n!==0)return'–';return'₹'+Number(n).toLocaleString('en-IN');}
+function fmtS(n){
+  if(!n)return'₹0';
+  if(n>=10000000)return'₹'+(n/10000000).toFixed(2)+' Cr';
+  if(n>=100000)return'₹'+(n/100000).toFixed(1)+' L';
+  return'₹'+Number(n).toLocaleString('en-IN');
+}
+function animVal(id,target){
+  const el=document.getElementById(id);
+  let start=null;
+  const step=ts=>{
+    if(!start)start=ts;
+    const p=Math.min((ts-start)/700,1);
+    el.textContent=fmtS(p*target);
+    if(p<1)requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+function showStatus(msg,type){const b=document.getElementById('status-bar');b.textContent=msg;b.className=type;}
+function hideStatus(){const b=document.getElementById('status-bar');b.className='';b.style.display='none';}
+</script>
+</body>
+</html>
